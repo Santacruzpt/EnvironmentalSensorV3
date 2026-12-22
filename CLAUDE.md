@@ -7,7 +7,7 @@ ESP8266 (Wemos D1 Mini clone) IoT sensor using PlatformIO + Arduino framework.
 ## Hardware
 
 - Board: Wemos D1 Mini clone (ESP8266) — PlatformIO board ID: `d1_mini`
-- Sensor: DHT11 on pin D5 (GPIO14)
+- Sensor: DHT11 data on pin D5 (GPIO14), VCC on pin D1 (GPIO5) — powered only while in use
 - Flash filesystem: LittleFS — config stored at `/config.json` (on-device path; `uploadfs` strips the `data/` prefix from the PC source path `data/config.json`)
 - **Deep sleep wiring**: RST must be connected to D0 (GPIO16) — without this wire the device sleeps forever and never wakes
 
@@ -63,7 +63,7 @@ WiFiManager portal — it writes directly to the device flash and never touches 
 ## Constraints & Gotchas
 
 - Mount LittleFS before any file access; always check the return value
-- DHT11 minimum sampling interval is 1s — use `delay(1000)` between reads
+- Leave 2s between DHT11 reads (the DHT library returns cached data sooner) and 5s after powering it
 - Device name must always be derived from `ESP.getChipId()` — never hardcoded or configured
 - Config values are native JSON types — use ArduinoJson typed accessors (`as<int>()`, `as<float>()`, `as<bool>()`)
 - WiFiManager portal inputs are always `char*` strings — parse to native types before writing to config.json

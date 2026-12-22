@@ -7,7 +7,8 @@ bool mqtt_connect(PubSubClient& client,
                   const char* client_id,
                   const char* username, const char* password,
                   const char* lwt_topic,
-                  int max_attempts, int attempt_timeout_s) {
+                  int max_attempts, int attempt_timeout_s,
+                  void (*led_tick)(uint32_t)) {
     static WiFiClient wifi_client;
     client.setClient(wifi_client);
     client.setServer(server, port);
@@ -19,6 +20,7 @@ bool mqtt_connect(PubSubClient& client,
                        lwt_topic, 1, true, "OFFLINE");
         unsigned long deadline = millis() + (unsigned long)attempt_timeout_s * 1000;
         while (millis() < deadline) {
+            if (led_tick) led_tick(millis());
             if (client.connected()) {
                 Serial.println("[MQTT] Connected");
                 return true;
@@ -27,7 +29,14 @@ bool mqtt_connect(PubSubClient& client,
             yield();
         }
         Serial.printf("[MQTT] Attempt %d failed, state=%d\n", attempt, client.state());
-        if (attempt < max_attempts) delay(2000);
+        if (attempt < max_attempts) {
+            unsigned long gap_end = millis() + 2000UL;
+            while (millis() < gap_end) {
+                if (led_tick) led_tick(millis());
+                delay(100);
+                yield();
+            }
+        }
     }
     return false;
 }

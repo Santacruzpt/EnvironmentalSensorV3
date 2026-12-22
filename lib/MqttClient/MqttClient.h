@@ -7,7 +7,8 @@ bool mqtt_connect(PubSubClient& client,
                   const char* client_id,
                   const char* username, const char* password,
                   const char* lwt_topic,
-                  int max_attempts, int attempt_timeout_s);
+                  int max_attempts, int attempt_timeout_s,
+                  void (*led_tick)(uint32_t) = nullptr);
 // Connects to MQTT broker with LWT.
 // Sets client.setKeepAlive(60) before connecting.
 // LWT: lwt_topic, payload "OFFLINE", QoS 1, retain true.

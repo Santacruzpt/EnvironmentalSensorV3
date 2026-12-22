@@ -159,7 +159,7 @@ Plain string, published to `…/status`:
 - **Authentication**: username and password from `mqtt.username` / `mqtt.password` in config
 - **QoS**: 0 for measurements; 1 for status
 - **Retain**: true for temperature, humidity, and status
-- **Keep-alive**: 60s — set explicitly via `client.setKeepAlive(60)` to outlast the maximum active cycle (~36s)
+- **Keep-alive**: 60s — set explicitly via `client.setKeepAlive(60)` to outlast the maximum active cycle (~40s)
 - **Connect timeout**: 5s per attempt — enforced by the retry loop with a `millis()` deadline; `client.setSocketTimeout()` controls read/write timeouts on an already-open socket, not the TCP connect timeout
 - **LWT**: topic `…/status`, payload `"OFFLINE"`, QoS 1, retain true
 - After publishing, call `client.loop()` at least once and wait ~100ms before disconnecting — PubSubClient buffers outgoing messages and requires `loop()` to flush them
@@ -167,8 +167,9 @@ Plain string, published to `…/status`:
 
 ### Sensor
 
-- Device: DHT11 on pin D5 (GPIO14)
-- Take 3 readings, 1s apart (~2–3s total); discard NaN/error results; publish the average of valid reads
+- Device: DHT11 data on pin D5 (GPIO14), VCC on pin D1 (GPIO5) so firmware can power-cycle it
+- Power the sensor early in each full cycle and wait at least 5s before the first read; power it off (VCC and data low) after reading and before any sleep
+- Take 3 readings, 2s apart (~4s total); discard NaN/error results; publish the average of valid reads
 - If all 3 reads fail, publish status "NOK" and skip measurements
 
 ### Connection Retries
@@ -201,7 +202,7 @@ Plain string, published to `…/status`:
 2. If `wifi.reset: true`, write `wifi.reset: false` to config.json on-device, clear WiFi credentials, and open Configuration Portal (see Configuration Portal section — scenario 3)
 3. If no saved WiFi credentials: open Configuration Portal with 10-minute timeout (scenario 1 — first boot or credentials cleared); after portal save or timeout, reboot
 4. Connect to WiFi — 3 attempts, 10s each **(LED: 0.5s blink)**; on failure: error LED 60s → LED off → deep sleep
-5. Read sensor — 3 reads, 1s apart **(LED: double-blink pattern)**
+5. Read sensor — 3 reads, 2s apart **(LED: double-blink pattern)**
 6. Connect to MQTT — 3 attempts, 5s each **(LED: blink + 1s hold)**; on failure: error LED 60s → LED off → deep sleep
 7. Always publish status `"OK"` or `"NOK"` to `…/status`
 8. If read successful, publish `temperature` value to `…/temperature`
@@ -217,7 +218,7 @@ Plain string, published to `…/status`:
 - On wake, ESP8266 performs a full reset — execution restarts from `setup()`
 - Battery-based sleep duration selection is added in Iteration 2
 - **Hardware limit**: ESP8266 maximum deep sleep is ~4294s (~71 min); values above this require chained sleep cycles in firmware
-- Estimated active time per cycle: ~10–20s typical (WiFi 5–15s + sensor 3s + MQTT 1–3s); maximum ~36s if all WiFi retries are exhausted
+- Estimated active time per cycle: ~10–20s typical (WiFi 5–15s + sensor 4s + MQTT 1–3s; the 5s sensor warm-up overlaps WiFi); maximum ~40s if all WiFi retries are exhausted
 
 ---
 
@@ -276,6 +277,16 @@ Select sleep duration based on measured voltage — evaluate top-to-bottom, firs
 | `battery_v <= battery.critical_v` | `sleep.critical_battery_s` |
 | `battery_v <= battery.low_v` | `sleep.low_battery_s` |
 | `battery_v > battery.low_v` | `sleep.normal_s` |
+
+### USB-Only Operation
+
+If the measured voltage is below 1.0 V, no battery is connected and the device is USB powered:
+
+- Deep sleep is disabled on every path, including errors and portal timeout; the device waits 30 s awake, then restarts and runs a full cycle
+- Battery statuses are not reported; status is `"OK"` or `"NOK"`
+- The measured voltage is still published
+
+The board cannot detect USB itself: with a battery connected (even while charging over USB), normal deep sleep applies.
 
 ### Chained Sleep
 

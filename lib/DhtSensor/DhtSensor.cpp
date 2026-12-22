@@ -2,7 +2,8 @@
 #include <Arduino.h>
 #include <math.h>
 
-bool dht_read_average(DHT& dht, int num_reads, float& temp_out, float& hum_out) {
+bool dht_read_average(DHT& dht, int num_reads, float& temp_out, float& hum_out,
+                      void (*led_tick)(uint32_t)) {
     float temp_sum = 0.0f;
     float hum_sum = 0.0f;
     int valid_count = 0;
@@ -18,7 +19,15 @@ bool dht_read_average(DHT& dht, int num_reads, float& temp_out, float& hum_out) 
         } else {
             Serial.printf("[DHT] Read %d/%d: failed (NaN)\n", i + 1, num_reads);
         }
-        if (i < num_reads - 1) delay(1000);  // 1s minimum DHT11 sampling interval
+        if (i < num_reads - 1) {
+            // The DHT library returns the cached result within 2s of a read
+            unsigned long gap_end = millis() + 2000UL;
+            while (millis() < gap_end) {
+                if (led_tick) led_tick(millis());
+                delay(10);
+                yield();
+            }
+        }
     }
 
     if (valid_count == 0) return false;

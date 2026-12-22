@@ -110,8 +110,11 @@ bool config_load(Config& cfg) {
     return true;
 }
 
-void config_save(const Config& cfg) {
-    LittleFS.begin();  // safe to call if already mounted
+bool config_save(const Config& cfg) {
+    if (!LittleFS.begin()) {
+        Serial.println("[Config] ERROR: LittleFS mount failed while saving");
+        return false;
+    }
 
     StaticJsonDocument<512> doc;
 
@@ -130,13 +133,19 @@ void config_save(const Config& cfg) {
     File file = LittleFS.open("/config.json", "w");
     if (!file) {
         Serial.println("[Config] ERROR: Failed to open /config.json for writing");
-        return;
+        return false;
     }
 
-    serializeJson(doc, file);
+    size_t bytes_written = serializeJson(doc, file);
     file.close();
 
+    if (bytes_written == 0) {
+        Serial.println("[Config] ERROR: Failed to serialize /config.json");
+        return false;
+    }
+
     Serial.println("[Config] Config saved");
+    return true;
 }
 
 #endif // NATIVE_TEST

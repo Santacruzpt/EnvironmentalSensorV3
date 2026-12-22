@@ -126,6 +126,41 @@ void test_battery_status_str_boundary_crit(void) {
     TEST_ASSERT_EQUAL_STRING("BAT_CRIT", battery_status_str(3.2f, 3.5f, 3.2f));
 }
 
+// ── utils: portal parsing and battery sleep ───────────────────────────────
+
+void test_parse_int_value_valid(void) {
+    int value = 0;
+    TEST_ASSERT_TRUE(parse_int_value("1883", 1, 65535, value));
+    TEST_ASSERT_EQUAL_INT(1883, value);
+}
+
+void test_parse_int_value_rejects_garbage(void) {
+    int value = 0;
+    TEST_ASSERT_FALSE(parse_int_value("abc", 1, 65535, value));
+    TEST_ASSERT_FALSE(parse_int_value("1883junk", 1, 65535, value));
+}
+
+void test_parse_float_value_valid(void) {
+    float value = 0.0f;
+    TEST_ASSERT_TRUE(parse_float_value("3.40", 2.0f, 5.0f, value));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 3.40f, value);
+}
+
+void test_parse_float_value_rejects_range(void) {
+    float value = 0.0f;
+    TEST_ASSERT_FALSE(parse_float_value("1.2", 2.0f, 5.0f, value));
+    TEST_ASSERT_FALSE(parse_float_value("not-a-number", 2.0f, 5.0f, value));
+}
+
+void test_battery_sleep_s_priority(void) {
+    TEST_ASSERT_EQUAL_INT(86400,
+                          battery_sleep_s(3.1f, 3.5f, 3.2f, 3600, 300, 86400));
+    TEST_ASSERT_EQUAL_INT(300,
+                          battery_sleep_s(3.3f, 3.5f, 3.2f, 3600, 300, 86400));
+    TEST_ASSERT_EQUAL_INT(3600,
+                          battery_sleep_s(3.8f, 3.5f, 3.2f, 3600, 300, 86400));
+}
+
 // ── main ─────────────────────────────────────────────────────────────────────
 
 int main(void) {
@@ -147,6 +182,11 @@ int main(void) {
     RUN_TEST(test_battery_status_str_low);
     RUN_TEST(test_battery_status_str_normal);
     RUN_TEST(test_battery_status_str_boundary_crit);
+    RUN_TEST(test_parse_int_value_valid);
+    RUN_TEST(test_parse_int_value_rejects_garbage);
+    RUN_TEST(test_parse_float_value_valid);
+    RUN_TEST(test_parse_float_value_rejects_range);
+    RUN_TEST(test_battery_sleep_s_priority);
 
     return UNITY_END();
 }

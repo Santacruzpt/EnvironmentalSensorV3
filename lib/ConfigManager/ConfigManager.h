@@ -23,8 +23,9 @@ bool config_load(Config& cfg);
 //   - /config.json contains invalid JSON
 // On missing keys only: fills defaults (via config_apply_defaults) and returns true.
 
-void config_save(const Config& cfg);
+bool config_save(const Config& cfg);
 // Writes complete config.json to LittleFS at /config.json using ArduinoJson.
+// Returns true only when the file was opened and serialized successfully.
 
 void config_apply_defaults(Config& cfg);
 // Unconditionally sets ALL fields to their hardcoded defaults.
